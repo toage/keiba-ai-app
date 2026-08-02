@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="ja"
+      xmlns:th="http://www.thymeleaf.org">
+
+<head>
+    <meta charset="UTF-8">
+
+    <!-- スマホでも見やすくする -->
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <title>競馬AI予測</title>
+
+    <!-- 今回は最低限の見た目だけ整える -->
+    <style>
+        body {
+            font-family: sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 24px;
+            background: #f5f5f5;
+        }
+
+        h1,
+        h2 {
+            text-align: center;
+        }
+
+        form,
+        .result-area {
+            background: white;
+            padding: 24px;
+            border-radius: 8px;
+            margin-bottom: 24px;
+        }
+
+        .distance-area {
+            margin-bottom: 24px;
+        }
+
+        .horse-row {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 10px;
+        }
+
+        .horse-number {
+            width: 70px;
+            font-weight: bold;
+        }
+
+        input {
+            flex: 1;
+            padding: 10px;
+            box-sizing: border-box;
+        }
+
+        button {
+            display: block;
+            width: 100%;
+            padding: 12px;
+            margin-top: 24px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .error-message {
+            background: #ffe8e8;
+            padding: 16px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+        }
+
+        .result-row {
+            display: grid;
+            grid-template-columns: 70px 1fr 120px;
+            gap: 12px;
+            padding: 14px;
+            border-bottom: 1px solid #ddd;
+        }
+    </style>
+</head>
+
+<body>
+
+    <h1>競馬AI 1〜3着予測</h1>
+
+    <!-- エラーがある場合だけ表示する -->
+    <div class="error-message"
+         th:if="${errorMessage != null}">
+
+        <strong>予測できませんでした</strong>
+
+        <p th:text="${errorMessage}"></p>
+    </div>
+
+    <!-- 入力フォーム -->
+    <form th:action="@{/prediction}"
+          th:object="${predictionRequest}"
+          method="post">
+
+    <!-- レース距離 -->
+    <div class="distance-area">
+
+    <label for="distance">
+        今回のレース距離
+    </label>
+
+        <select id="distance"
+                th:field="*{distance}"
+                required>
+
+            <!-- 未選択状態 -->
+            <option value="">
+                距離を選択してください
+            </option>
+
+            <!-- 主なレース距離 -->
+            <option value="1000">1000m</option>
+            <option value="1200">1200m</option>
+            <option value="1400">1400m</option>
+            <option value="1500">1500m</option>
+            <option value="1600">1600m</option>
+            <option value="1700">1700m</option>
+            <option value="1800">1800m</option>
+            <option value="2000">2000m</option>
+            <option value="2200">2200m</option>
+            <option value="2400">2400m</option>
+            <option value="2500">2500m</option>
+            <option value="2600">2600m</option>
+            <option value="3000">3000m</option>
+            <option value="3200">3200m</option>
+            <option value="3400">3400m</option>
+            <option value="3600">3600m</option>
+
+        </select>
+    </div>
+
+        <!-- サンプル入力ボタン -->
+        <div class="sample-area">
+
+            <button type="button"
+                    onclick="setSample1()">
+                サンプル1を入力
+            </button>
+
+            <button type="button"
+                    onclick="clearHorseInputs()">
+                入力をクリア
+            </button>
+        </div>
+        <h2>出走馬（最大18頭）</h2>
+
+        <!-- horsesリストの件数分、入力欄を繰り返す -->
+        <div class="horse-row"
+             th:each="horse, stat : *{horses}">
+
+            <!-- 1頭目、2頭目のように表示する -->
+            <span class="horse-number"
+                  th:text="${stat.count} + '頭目'">
+            </span>
+
+            <!-- horses[0].horseNameなどへ自動で対応する -->
+            <input type="text"
+                   th:field="*{horses[__${stat.index}__].horseName}"
+                   th:placeholder="${stat.count} + '頭目の馬名'">
+        </div>
+
+        <!-- 予測を実行する -->
+        <button type="submit">
+            AIで1〜3着を予測する
+        </button>
+    </form>
+
+    <!-- 予測結果がある場合だけ表示する -->
+    <section class="result-area"
+             th:if="${predictionResults != null}">
+
+        <h2>予測結果</h2>
+
+        <!-- 上位3頭を順番に表示する -->
+        <div class="result-row"
+             th:each="result, stat : ${predictionResults}">
+
+            <!-- 順位 -->
+            <strong th:text="${stat.count} + '位'">
+                1位
+            </strong>
+
+            <!-- 馬名 -->
+            <span th:text="${result.horseName()}">
+                馬名
+            </span>
+
+            <!-- 予測確率を百分率で表示する -->
+            <span th:text="${#numbers.formatDecimal(
+                    result.winProbability() * 100,
+                    1,
+                    2
+                  )} + '%'">
+                10.00%
+            </span>
+        </div>
+    </section>
+    <script>
+        //サンプル馬名
+        function setSample1() {
+
+            //距離を2000mにする
+            document.getElementById("distance").value = "2000";
+
+            //馬名入力欄をすべて取得する
+            const inputs = document.querySelectorAll('input[name$=".horseName"]');
+
+            //DBに存在する馬名へ置き換える
+            const sampleHorses = [
+                "コスモベガス",
+                "マカーオーン",
+                "ジュンノキボウ",
+                "マイネルアクティヴ",
+                "サフランナイト",
+                "ルミナスエレメント",
+                "インジャスティス",
+                "ネクストヒロイン",
+                "ジュアンマリエ",
+                "ショウザイシンホー",
+            ];
+
+            //最初に全入力欄を空にする
+            inputs.forEach(input => {input.value = "";});
+
+            //サンプル馬名を順番に入力する
+            sampleHorses.forEach((horseName, index) => {
+                if (inputs[index]) {
+                    inputs[index].value = horseName;
+                }
+            });
+        }
+
+        //馬名入力欄をすべて空にする。
+        function clearHorseInputs() {
+            const inputs = document.querySelectorAll('input[name$=".horseName"]');
+            inputs.forEach(input => {input.value = "";});
+        }
+    </script>
+</body>
+</html>
