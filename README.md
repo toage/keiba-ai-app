@@ -107,7 +107,7 @@ SpringBootからREST API経由で予測を実行しています。
 ![サンプル入力](images/input_sample.png)
 
 ### 予測結果
-![予測結果](<images/prediction_result.png>)
+![予測結果](images/prediction_result.png)
 
 
 ## 補足
